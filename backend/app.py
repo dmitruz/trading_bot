@@ -1,12 +1,13 @@
-
 import time
 import random
 import threading
 from flask import Flask, request, jsonify
+from flask_cors import CORS
 from flask_socketio import SocketIO
 
 app = Flask(__name__)
-socketio = SocketIO(app, cors_allowed_origins="*")  # allow React dev server
+CORS(app)  # Enable CORS for all HTTP routes
+socketio = SocketIO(app, cors_allowed_origins="*")  # Socket.IO CORS
 
 # shared state
 state = {
@@ -29,7 +30,6 @@ def broadcast(payload):
     socketio.emit("message", payload, broadcast=True)
 
 def trading_loop():
-    """Runs in a background thread while state['running'] is True."""
     while state["running"]:
         if state["rounds_target"] is not None and state["rounds_completed"] >= state["rounds_target"]:
             state["running"] = False
@@ -47,7 +47,6 @@ def trading_loop():
         broadcast({"type":"log","msg":f"BUY @ {price_buy} | balance -{price_buy}"})
         broadcast({"type":"state", **state})
 
-        broadcast({"type":"log","msg":f"Waiting {state['interval_sec']}s before SELL"})
         time.sleep(state["interval_sec"])
         price_sell = rand_even()
         state["balance"] += price_sell
@@ -73,20 +72,11 @@ def trading_loop():
             broadcast({"type":"state", **state})
             break
 
-        broadcast({"type":"log","msg":f"Next cycle will start in {state['interval_sec']}s (unless stopped)."})
-        broadcast({"type":"state", **state})
-        time.sleep(state["interval_sec"])
-
-    state["in_cycle"] = False
-    state["running"] = False
-    broadcast({"type":"log","msg":"Trading loop ended."})
-    broadcast({"type":"state", **state})
-
 @app.route("/start", methods=["POST"])
 def start():
     if state["running"]:
         return jsonify({"ok": False, "message": "Already running"}), 400
-    body = request.json or {}
+    body = request.get_json(force=True)  # <- ensures valid JSON
     state["interval_sec"] = max(1, int(body.get("interval_sec", 10)))
     state["rounds_target"] = body.get("rounds")
     state["stop_requested"] = False
@@ -121,5 +111,7 @@ def on_connect():
     socketio.emit("message", {"type":"state", **state})
 
 if __name__ == "__main__":
-    
-    socketio.run(app, host="0.0.0.0", port=8000)
+    socketio.run(app, host="0.0.0.0", port=8000, debug=True, use_reloader=False)
+
+
+

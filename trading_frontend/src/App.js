@@ -24,18 +24,33 @@ function App() {
     return () => socket.off("message");
   }, []);
 
-  const startTrading = async () => {
-    setLogs([]);
-    await fetch("http://localhost:8000/start", {
+ const startTrading = async () => {
+  try {
+    const res = await fetch("http://localhost:8000/start", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ interval_sec: 10, rounds: 2 }),
+      body: JSON.stringify({ rounds: 2, interval_sec: 10 }), // must be JSON
     });
-  };
+    const data = await res.json();
+    console.log("Start response:", data);
+  } catch (err) {
+    console.error("Failed to start trading:", err);
+  }
+};
 
-  const stopTrading = async () => {
-    await fetch("http://localhost:8000/stop", { method: "POST" });
-  };
+const stopTrading = async () => {
+  try {
+    const res = await fetch("http://localhost:8000/stop", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+    });
+    const data = await res.json();
+    console.log("Stop response:", data);
+  } catch (err) {
+    console.error("Failed to stop trading:", err);
+  }
+};
+
 
   return (
     <div className="app">
